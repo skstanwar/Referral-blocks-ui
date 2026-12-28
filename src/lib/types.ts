@@ -1,0 +1,26 @@
+export interface Product {
+  _id: string;
+  title: string;
+  slug: string;
+  description: string;
+  affiliateUrl: string;
+  originalUrl?: string;
+  platform: string;
+  category: string;
+  bannerImage: string;
+  price?: number;
+  discount?: string;
+  status: "active" | "inactive";
+  featured: boolean;
+  createdAt: string;
+  updatedAt: string;
+  approvalStatus?: "pending" | "approved" | "rejected";
+  rejectionReason?: string;
+}
+
+export interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  pages: number;
+}
