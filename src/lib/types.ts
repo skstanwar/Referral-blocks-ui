@@ -8,6 +8,7 @@ export interface Product {
   platform: string;
   category: string;
   bannerImage: string;
+  bannerImages?: string[];
   price?: number;
   discount?: string;
   status: "active" | "inactive";

@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BarChart3, Boxes, ExternalLink, LogOut, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
+import { BarChart3, Boxes, ExternalLink, LogOut, Pencil, Plus, Search, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { api } from "@/lib/api";
 import type { Pagination, Product } from "@/lib/types";
 
 type Analytics = { total: number; active: number; featured: number; platforms: { name: string; count: number }[] };
-const emptyForm = { title: "", description: "", affiliateUrl: "", originalUrl: "", platform: "", category: "", price: "", discount: "", status: "active", featured: false };
+const emptyForm = { title: "", description: "", affiliateUrl: "", originalUrl: "", bannerImage: "", bannerImages: "", platform: "", category: "", price: "", discount: "", status: "active", featured: false };
 
 export default function AdminPage() {
   const [token, setToken] = useState("");
@@ -24,8 +24,9 @@ export default function AdminPage() {
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [form, setForm] = useState(emptyForm);
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [preview, setPreview] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem("admin_token");
@@ -69,18 +70,64 @@ export default function AdminPage() {
   function logout() { localStorage.removeItem("admin_token"); setToken(""); }
 
   function openCreate() {
-    setEditing(null); setForm(emptyForm); setFile(null); setPreview(""); setModal(true);
+    setEditing(null); setForm(emptyForm); setFiles([]); setPreview(""); setModal(true);
+  }
+
+  async function autofillFromUrl() {
+    if (!form.affiliateUrl) {
+      setNotice("Enter an affiliate URL first");
+      return;
+    }
+    setAiLoading(true);
+    setNotice("");
+    try {
+      const data = await api<{
+        title: string;
+        description: string;
+        originalUrl: string;
+        platform: string;
+        category: string;
+        bannerImage: string;
+        bannerImages?: string[];
+        price: number | null;
+        discount: string | null;
+        sourceNotice?: string;
+      }>("/products/autofill", {
+        method: "POST",
+        body: JSON.stringify({ affiliateUrl: form.affiliateUrl }),
+      });
+      setForm({
+        ...form,
+        title: data.title || form.title,
+        description: data.description || form.description,
+        originalUrl: data.originalUrl || form.originalUrl,
+        platform: data.platform || form.platform,
+        category: data.category || form.category,
+        bannerImage: data.bannerImage || "",
+        bannerImages: (data.bannerImages?.length ? data.bannerImages : data.bannerImage ? [data.bannerImage] : []).join("\n"),
+        price: data.price?.toString() || "",
+        discount: data.discount || "",
+      });
+      if (data.bannerImage) setPreview(data.bannerImage);
+      setNotice(data.sourceNotice ? `${data.sourceNotice} Please review all AI-filled fields.` : "Gemini filled the product details. Please review before saving.");
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Could not autofill this product");
+    } finally {
+      setAiLoading(false);
+    }
   }
 
   function openEdit(product: Product) {
     setEditing(product);
-    setForm({ title: product.title, description: product.description, affiliateUrl: product.affiliateUrl, originalUrl: product.originalUrl || "", platform: product.platform, category: product.category, price: product.price?.toString() || "", discount: product.discount || "", status: product.status, featured: product.featured });
-    setFile(null); setPreview(product.bannerImage); setModal(true);
+    const images = product.bannerImages?.length ? product.bannerImages : [product.bannerImage].filter(Boolean);
+    setForm({ title: product.title, description: product.description, affiliateUrl: product.affiliateUrl, originalUrl: product.originalUrl || "", bannerImage: images[0] || "", bannerImages: images.slice(1).join("\n"), platform: product.platform, category: product.category, price: product.price?.toString() || "", discount: product.discount || "", status: product.status, featured: product.featured });
+    setFiles([]); setPreview(product.bannerImage); setModal(true);
   }
 
-  function selectFile(selected: File | null) {
-    setFile(selected);
-    setPreview(selected ? URL.createObjectURL(selected) : "");
+  function selectFiles(selected: FileList | null) {
+    const selectedFiles = Array.from(selected || []).slice(0, 10);
+    setFiles(selectedFiles);
+    setPreview(selectedFiles[0] ? URL.createObjectURL(selectedFiles[0]) : "");
   }
 
   async function saveProduct(event: React.FormEvent) {
@@ -88,8 +135,16 @@ export default function AdminPage() {
     setNotice("");
     try {
       const body = new FormData();
-      Object.entries(form).forEach(([key, value]) => body.set(key, String(value)));
-      if (file) body.set("image", file);
+      Object.entries(form).forEach(([key, value]) => {
+        if ((key === "price" || key === "discount") && !String(value).trim()) return;
+        if (key === "bannerImages") {
+          const extraImages = String(value).split(/[\n,]/).map((item) => item.trim()).filter(Boolean);
+          body.set("bannerImages", JSON.stringify(extraImages));
+        } else {
+          body.set(key, String(value));
+        }
+      });
+      files.forEach((file) => body.append("images", file));
       await api(editing ? `/products/${editing._id}` : "/products", { method: editing ? "PUT" : "POST", body });
       setNotice(editing ? "Product updated successfully" : "Product created successfully");
       setModal(false); await loadData();
@@ -146,6 +201,11 @@ export default function AdminPage() {
         </nav>
         <button onClick={logout} className="mt-auto flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold text-slate-400 hover:bg-white/5 hover:text-white"><LogOut className="h-4 w-4" /> Sign out</button>
       </aside>
+      <nav className="flex overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 lg:hidden">
+        <Link href="/admin" className="shrink-0 rounded-lg bg-slate-950 px-3 py-2 text-sm font-bold text-white">Dashboard</Link>
+        <Link href="/admin/users" className="shrink-0 px-3 py-2 text-sm font-bold text-slate-600">Users</Link>
+        <Link href="/admin/profile" className="shrink-0 px-3 py-2 text-sm font-bold text-slate-600">Profile</Link>
+      </nav>
       <div className="lg:pl-64">
         <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-8"><h1 className="font-black text-slate-950">Dashboard</h1><button onClick={logout} className="lg:hidden"><LogOut className="h-5 w-5" /></button></header>
         <div className="p-4 sm:p-8">
@@ -168,12 +228,20 @@ export default function AdminPage() {
         </div>
       </div>
 
-      {modal && <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm"><form onSubmit={saveProduct} className="my-4 w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+      {modal && <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-950/60 p-2 backdrop-blur-sm sm:p-4"><form onSubmit={saveProduct} className="my-2 max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
         <div className="flex items-center justify-between"><h2 className="text-xl font-black">{editing ? "Edit product" : "Add product"}</h2><button type="button" onClick={() => setModal(false)}><X className="h-5 w-5" /></button></div>
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <label className="text-sm font-bold sm:col-span-2">Title<input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
-          <label className="text-sm font-bold sm:col-span-2">Description<textarea required rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-          <label className="text-sm font-bold">Affiliate URL<input required type="url" value={form.affiliateUrl} onChange={(e) => setForm({ ...form, affiliateUrl: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
+          <label className="text-sm font-bold sm:col-span-2">Title<input required minLength={2} maxLength={160} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
+          <label className="text-sm font-bold sm:col-span-2">Description<textarea required minLength={10} maxLength={5000} rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
+          <div className="text-sm font-bold sm:col-span-2">
+            <label>Affiliate URL</label>
+            <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+              <input required type="url" value={form.affiliateUrl} onChange={(e) => setForm({ ...form, affiliateUrl: e.target.value })} className="h-11 min-w-0 flex-1 rounded-lg border border-slate-200 px-3" />
+              <button type="button" disabled={aiLoading} onClick={autofillFromUrl} className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 text-white disabled:opacity-60">
+                <Sparkles className="h-4 w-4" /> {aiLoading ? "Filling..." : "Fill with Gemini"}
+              </button>
+            </div>
+          </div>
           <label className="text-sm font-bold">Original URL<input type="url" value={form.originalUrl} onChange={(e) => setForm({ ...form, originalUrl: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
           <label className="text-sm font-bold">Platform<input required value={form.platform} onChange={(e) => setForm({ ...form, platform: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
           <label className="text-sm font-bold">Category<input required value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
@@ -181,7 +249,18 @@ export default function AdminPage() {
           <label className="text-sm font-bold">Discount<input value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
           <label className="text-sm font-bold">Status<select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3"><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
           <label className="flex items-center gap-2 self-end pb-3 text-sm font-bold"><input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} /> Featured product</label>
-          <div className="sm:col-span-2"><label className="text-sm font-bold">Banner image</label><label className="mt-1.5 flex h-28 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-200 bg-slate-50">{preview ? <img src={preview} alt="Preview" className="h-full w-full object-cover" /> : <span className="flex items-center gap-2 text-sm text-slate-500"><Upload className="h-4 w-4" /> Upload image</span>}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(e) => selectFile(e.target.files?.[0] || null)} className="hidden" /></label></div>
+          <div className="sm:col-span-2">
+            <label className="text-sm font-bold">Primary banner image URL <span className="font-normal text-slate-400">(preferred)</span></label>
+            <input type="url" value={form.bannerImage} onChange={(e) => { setForm({ ...form, bannerImage: e.target.value }); setPreview(e.target.value); setFiles([]); }} placeholder="https://m.media-amazon.com/images/I/..." className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" />
+            <label className="mt-3 block text-sm font-bold">Additional image URLs <span className="font-normal text-slate-400">(one per line)</span></label>
+            <textarea rows={3} value={form.bannerImages} onChange={(e) => setForm({ ...form, bannerImages: e.target.value })} placeholder={"https://example.com/image-1.jpg\nhttps://example.com/image-2.jpg"} className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2" />
+            <label className="mt-3 block text-sm font-bold">Optional local uploads</label>
+            <label className="mt-1.5 flex h-28 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-200 bg-slate-50">
+              {preview ? <img src={preview} alt="Preview" className="h-full w-full object-cover" /> : <span className="flex items-center gap-2 text-sm text-slate-500"><Upload className="h-4 w-4" /> Upload up to 10 images (optional)</span>}
+              <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" onChange={(e) => selectFiles(e.target.files)} className="hidden" />
+            </label>
+            {files.length > 0 && <p className="mt-2 text-xs font-bold text-indigo-600">{files.length} local image(s) selected</p>}
+          </div>
         </div>
         <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setModal(false)} className="h-11 rounded-lg border border-slate-200 px-4 text-sm font-bold">Cancel</button><button className="h-11 rounded-lg bg-indigo-600 px-5 text-sm font-bold text-white">{editing ? "Save changes" : "Create product"}</button></div>
       </form></div>}

@@ -1,27 +1,44 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, BadgePercent } from "lucide-react";
+import { ArrowUpRight, BadgePercent, Heart } from "lucide-react";
 import type { Product } from "@/lib/types";
+import { api } from "@/lib/api";
 
-export default function ProductCard({ product }: { product: Product }) {
+export default function ProductCard({ product, initialWishlisted = false }: { product: Product; initialWishlisted?: boolean }) {
+  const [wishlisted, setWishlisted] = useState(initialWishlisted);
+
+  async function toggleWishlist() {
+    if (typeof window === "undefined" || !localStorage.getItem("admin_token")) {
+      window.location.href = "/account";
+      return;
+    }
+    try {
+      const result = await api<{ wishlisted: boolean }>(`/users/me/wishlist/${product._id}`, { method: "PUT" });
+      setWishlisted(result.wishlisted);
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("Authentication")) window.location.href = "/account";
+    }
+  }
+
   return (
-    <article className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-xl">
-      <Link href={`/product/${product.slug}`} className="relative block aspect-[4/3] overflow-hidden bg-slate-100">
-        <img src={product.bannerImage} alt={product.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
-        {product.featured && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-indigo-700 shadow">Featured</span>}
-        {product.discount && <span className="absolute bottom-3 right-3 flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white"><BadgePercent className="h-3.5 w-3.5" />{product.discount}</span>}
-      </Link>
-      <div className="p-4">
-        <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-indigo-600">
-          <span>{product.platform}</span><span className="h-1 w-1 rounded-full bg-slate-300" /><span className="text-slate-500">{product.category}</span>
-        </div>
-        <Link href={`/product/${product.slug}`}><h3 className="line-clamp-1 text-lg font-bold text-slate-900">{product.title}</h3></Link>
-        <p className="mt-1 line-clamp-2 min-h-10 text-sm leading-5 text-slate-500">{product.description}</p>
-        <div className="mt-4 flex items-center justify-between">
-          <span className="text-xl font-black text-slate-900">{product.price ? `₹${product.price.toLocaleString("en-IN")}` : "View deal"}</span>
-          <a href={product.affiliateUrl} target="_blank" rel="noopener noreferrer" className="flex h-10 items-center gap-1.5 rounded-xl bg-slate-950 px-4 text-sm font-bold text-white transition hover:bg-indigo-600">
-            View Deal <ArrowUpRight className="h-4 w-4" />
+    <article className="group min-w-0 overflow-hidden bg-white transition duration-200 hover:shadow-[0_8px_24px_rgba(40,44,63,.12)]">
+      <div className="relative aspect-[3/4] overflow-hidden bg-slate-100">
+        <Link href={`/product/${product.slug}`} className="block h-full w-full">
+          <img src={product.bannerImage} alt={product.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+        </Link>
+        {product.featured && <span className="absolute left-2 top-2 rounded-sm bg-white px-2 py-1 text-[10px] font-bold text-pink-600 shadow">FEATURED</span>}
+        {product.discount && <span className="absolute bottom-2 left-2 flex items-center gap-1 rounded-sm bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white"><BadgePercent className="h-3 w-3" />{product.discount}</span>}
+        <button type="button" onClick={toggleWishlist} aria-label="Toggle wishlist" className={`absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/95 shadow ${wishlisted ? "text-pink-600" : "text-slate-500"}`}><Heart className="h-4 w-4" fill={wishlisted ? "currentColor" : "none"} /></button>
+      </div>
+      <div className="px-2.5 pb-3 pt-2">
+        <div className="text-xs font-bold uppercase tracking-wide text-slate-800">{product.platform}</div>
+        <Link href={`/product/${product.slug}`}><h3 className="mt-0.5 truncate text-[13px] text-slate-500">{product.title}</h3></Link>
+        <div className="mt-1.5 flex items-center justify-between gap-1">
+          <span className="text-sm font-black text-slate-900">{product.price ? `₹${product.price.toLocaleString("en-IN")}` : "Deal"}</span>
+          <a href={product.affiliateUrl} target="_blank" rel="noopener noreferrer" className="flex h-8 shrink-0 items-center gap-1 rounded-sm border border-pink-600 px-2 text-[11px] font-bold text-pink-600 transition hover:bg-pink-600 hover:text-white">
+            View <ArrowUpRight className="h-3 w-3" />
           </a>
         </div>
       </div>

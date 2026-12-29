@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowUpRight, ExternalLink, Share2 } from "lucide-react";
 import Link from "next/link";
 import Header from "@/components/Header";
 import type { Product } from "@/lib/types";
+import ProductGallery from "@/components/ProductGallery";
 
 async function getProduct(slug: string): Promise<Product | null> {
   try {
@@ -20,7 +21,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     <main className="min-h-screen"><Header /><div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
       <Link href="/" className="mb-6 inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-indigo-600"><ArrowLeft className="h-4 w-4" /> All deals</Link>
       <div className="grid gap-8 lg:grid-cols-[1.05fr_.95fr]">
-        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-3 shadow-sm"><img src={product.bannerImage} alt={product.title} className="aspect-[4/3] w-full rounded-2xl object-cover" /></div>
+        <ProductGallery images={product.bannerImages?.length ? product.bannerImages : [product.bannerImage]} title={product.title} />
         <div className="flex flex-col justify-center py-2">
           <div className="flex items-center gap-2"><span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">{product.platform}</span><span className="text-xs font-bold text-slate-400">{product.category}</span></div>
           <h1 className="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl">{product.title}</h1>
