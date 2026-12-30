@@ -147,7 +147,7 @@ export default function AdminPage() {
         discount: data.discount || "",
       });
       if (data.bannerImage) setPreview(data.bannerImage);
-      setNotice(data.sourceNotice ? `${data.sourceNotice} Please review all AI-filled fields.` : "Gemini filled the product details. Please review before saving.");
+      setNotice(data.sourceNotice ? `${data.sourceNotice} Please review all populated fields.` : "Scrabe filled the product details. Please review before saving.");
     } catch (err) {
       setAiError(err instanceof Error ? err.message : "Could not autofill this product");
     } finally {
