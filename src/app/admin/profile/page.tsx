@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { api } from "@/lib/api";
+import { getCurrentUser } from "@/lib/api";
 
 export default function ProfilePage() {
   const [name, setName] = useState("");
@@ -13,7 +14,7 @@ export default function ProfilePage() {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    api<any>("/auth/me").then((user) => {
+    getCurrentUser<any>().then((user) => {
       setName(user.name || "");
       setPincode(user.pincode || "");
       setPlatforms((user.majorPlatforms || []).join(", "));

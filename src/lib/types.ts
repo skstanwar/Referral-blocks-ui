@@ -17,6 +17,8 @@ export interface Product {
   updatedAt: string;
   approvalStatus?: "pending" | "approved" | "rejected";
   rejectionReason?: string;
+  trendingScore?: number;
+  submittedBy?: { _id: string; name: string; email: string } | string;
 }
 
 export interface Pagination {

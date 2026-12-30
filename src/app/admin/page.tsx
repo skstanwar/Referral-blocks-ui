@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BarChart3, Boxes, ExternalLink, LogOut, Pencil, Plus, Search, Sparkles, Trash2, Upload, X } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, getCurrentUser, clearCurrentUserCache } from "@/lib/api";
 import type { Pagination, Product } from "@/lib/types";
+import CompactPagination from "@/components/CompactPagination";
 
 type Analytics = { total: number; active: number; featured: number; platforms: { name: string; count: number }[] };
 const emptyForm = { title: "", description: "", affiliateUrl: "", originalUrl: "", bannerImage: "", bannerImages: "", platform: "", category: "", price: "", discount: "", status: "active", featured: false };
@@ -18,6 +19,15 @@ export default function AdminPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [pagination, setPagination] = useState<Pagination>();
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [approvalFilter, setApprovalFilter] = useState("");
+  const [featuredFilter, setFeaturedFilter] = useState(false);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
+  const [addedByFilter, setAddedByFilter] = useState("");
+  const [dateFromFilter, setDateFromFilter] = useState("");
+  const [dateToFilter, setDateToFilter] = useState("");
+  const [filterOptions, setFilterOptions] = useState({ categories: [] as string[], platforms: [] as string[] });
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
@@ -27,22 +37,33 @@ export default function AdminPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [preview, setPreview] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState("");
 
   useEffect(() => {
-    const saved = localStorage.getItem("admin_token");
-    if (saved) setToken(saved);
+    getCurrentUser<{ id: string }>()
+      .then(() => setToken("cookie"))
+      .catch(() => setToken(""));
   }, []);
 
   useEffect(() => {
     if (token) { loadData(); }
-  }, [token, page, search]);
+  }, [token, page, search, categoryFilter, statusFilter, approvalFilter, featuredFilter, selectedPlatforms, addedByFilter, dateFromFilter, dateToFilter]);
+
+  useEffect(() => {
+    if (!token) return;
+    api<{ items: Product[] }>("/products/admin/all?limit=50")
+      .then((data) => setFilterOptions({
+        categories: [...new Set(data.items.map((item) => item.category))].sort(),
+        platforms: [...new Set(data.items.map((item) => item.platform))].sort(),
+      }))
+      .catch(() => setFilterOptions({ categories: [], platforms: [] }));
+  }, [token]);
 
   async function login(event: React.FormEvent) {
     event.preventDefault();
     setLoginError("");
     try {
       const data = await api<{ token: string }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
-      localStorage.setItem("admin_token", data.token);
       setToken(data.token);
     } catch (err) { setLoginError(err instanceof Error ? err.message : "Login failed"); }
   }
@@ -50,13 +71,13 @@ export default function AdminPage() {
   async function loadData() {
     setLoading(true);
     try {
-      const me = await api<{ role: string }>("/auth/me");
+      const me = await getCurrentUser<{ role: string }>();
       const privileged = ["super_admin", "admin", "approver"].includes(me.role);
       const [stats, list] = await Promise.all([
         privileged ? api<Analytics>("/analytics") : Promise.resolve(undefined),
         api<{ items: Product[]; pagination: Pagination }>(
           privileged
-            ? `/products/admin/all?page=${page}&limit=10&search=${encodeURIComponent(search)}`
+            ? `/products/admin/all?page=${page}&limit=10&search=${encodeURIComponent(search)}&category=${encodeURIComponent(categoryFilter)}&status=${encodeURIComponent(statusFilter)}&approvalStatus=${encodeURIComponent(approvalFilter)}&featured=${featuredFilter}&platform=${encodeURIComponent(selectedPlatforms.join(","))}&addedBy=${encodeURIComponent(addedByFilter)}&dateFrom=${encodeURIComponent(dateFromFilter)}&dateTo=${encodeURIComponent(dateToFilter)}`
             : `/products/mine?page=${page}&limit=10`
         ),
       ]);
@@ -67,19 +88,29 @@ export default function AdminPage() {
     } finally { setLoading(false); }
   }
 
-  function logout() { localStorage.removeItem("admin_token"); setToken(""); }
+  async function logout() {
+    await api("/auth/logout", { method: "POST" }).catch(() => undefined);
+    clearCurrentUserCache();
+    setToken("");
+  }
 
   function openCreate() {
     setEditing(null); setForm(emptyForm); setFiles([]); setPreview(""); setModal(true);
   }
 
   async function autofillFromUrl() {
-    if (!form.affiliateUrl) {
-      setNotice("Enter an affiliate URL first");
+    const sourceUrl = form.originalUrl.trim() || form.affiliateUrl.trim();
+    if (!sourceUrl) {
+      setAiError("Enter an Original URL or Affiliate URL first.");
+      return;
+    }
+    if (!/^https?:\/\//i.test(sourceUrl)) {
+      setAiError("Enter a valid HTTP or HTTPS source URL.");
       return;
     }
     setAiLoading(true);
     setNotice("");
+    setAiError("");
     try {
       const data = await api<{
         title: string;
@@ -94,7 +125,10 @@ export default function AdminPage() {
         sourceNotice?: string;
       }>("/products/autofill", {
         method: "POST",
-        body: JSON.stringify({ affiliateUrl: form.affiliateUrl }),
+        body: JSON.stringify({
+          affiliateUrl: form.affiliateUrl || sourceUrl,
+          originalUrl: form.originalUrl || sourceUrl,
+        }),
       });
       setForm({
         ...form,
@@ -111,7 +145,7 @@ export default function AdminPage() {
       if (data.bannerImage) setPreview(data.bannerImage);
       setNotice(data.sourceNotice ? `${data.sourceNotice} Please review all AI-filled fields.` : "Gemini filled the product details. Please review before saving.");
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Could not autofill this product");
+      setAiError(err instanceof Error ? err.message : "Could not autofill this product");
     } finally {
       setAiLoading(false);
     }
@@ -193,7 +227,7 @@ export default function AdminPage() {
   return (
     <main className="min-h-screen bg-slate-100">
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-slate-950 p-5 text-white lg:flex">
-        <div className="flex items-center gap-2 text-xl font-black"><span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-600">R</span>RefralBox</div>
+        <div className="flex items-center gap-2 text-xl font-black"><span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-pink-500 to-violet-600">A</span>AOSctrl</div>
         <nav className="mt-10 space-y-2">
           <Link href="/admin" className="flex h-11 w-full items-center gap-3 rounded-xl bg-white/10 px-3 text-sm font-bold"><BarChart3 className="h-4 w-4" /> Dashboard</Link>
           <Link href="/admin/users" className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-bold text-slate-300 hover:bg-white/5"><Boxes className="h-4 w-4" /> Users & Roles</Link>
@@ -217,13 +251,50 @@ export default function AdminPage() {
           </section>
 
           <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative w-full max-w-sm"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search products..." className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-indigo-400" /></div>
-              <button onClick={openCreate} className="flex h-10 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700"><Plus className="h-4 w-4" /> Add product</button>
+            <div className="border-b border-slate-200 p-4">
+              <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                <div className="relative w-full max-w-sm"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search products..." className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-indigo-400" /></div>
+                <button onClick={openCreate} className="flex h-10 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700"><Plus className="h-4 w-4" /> Add product</button>
+              </div>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                <select value={categoryFilter} onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm"><option value="">All categories</option>{filterOptions.categories.map((item) => <option key={item}>{item}</option>)}</select>
+                <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
+                <select value={approvalFilter} onChange={(e) => { setApprovalFilter(e.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm"><option value="">All approvals</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select>
+                <label className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-bold"><input type="checkbox" checked={featuredFilter} onChange={(e) => { setFeaturedFilter(e.target.checked); setPage(1); }} className="accent-indigo-600" />Featured only</label>
+                <input value={addedByFilter} onChange={(e) => { setAddedByFilter(e.target.value); setPage(1); }} placeholder="Added by name or email" className="h-10 rounded-lg border border-slate-200 px-3 text-sm" />
+                <input type="date" value={dateFromFilter} onChange={(e) => { setDateFromFilter(e.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-200 px-3 text-sm" />
+                <input type="date" value={dateToFilter} onChange={(e) => { setDateToFilter(e.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-200 px-3 text-sm" />
+                <button onClick={() => { setCategoryFilter(""); setStatusFilter(""); setApprovalFilter(""); setFeaturedFilter(false); setSelectedPlatforms([]); setAddedByFilter(""); setDateFromFilter(""); setDateToFilter(""); setSearch(""); setPage(1); }} className="h-10 rounded-lg border border-slate-200 text-sm font-bold text-slate-500">Clear filters</button>
+              </div>
+              <div className="mt-3">
+                <p className="mb-2 text-xs font-bold uppercase text-slate-500">Platforms</p>
+                <div className="flex flex-wrap gap-2">
+                  {filterOptions.platforms.map((item) => {
+                    const checked = selectedPlatforms.includes(item);
+                    return <label key={item} className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-bold ${checked ? "border-indigo-600 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600"}`}><input type="checkbox" checked={checked} onChange={(e) => { setSelectedPlatforms((current) => e.target.checked ? [...current, item] : current.filter((value) => value !== item)); setPage(1); }} className="sr-only" />{item}</label>;
+                  })}
+                </div>
+              </div>
             </div>
             {loading ? <div className="p-10 text-center text-sm text-slate-500">Loading...</div> : products.length === 0 ? <div className="p-12 text-center text-slate-500">No products found</div> :
-              <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Product</th><th className="px-4 py-3">Platform</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr></thead><tbody>{products.map((product) => <tr key={product._id} className="border-t border-slate-100"><td className="px-4 py-3"><div className="flex items-center gap-3"><img src={product.bannerImage} alt="" className="h-11 w-14 rounded-lg object-cover" /><div><div className="font-bold text-slate-900">{product.title}</div><div className="text-xs text-slate-400">{product.category}</div></div></div></td><td className="px-4 py-3 text-slate-600">{product.platform}</td><td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${product.approvalStatus === "pending" ? "bg-amber-100 text-amber-700" : product.approvalStatus === "rejected" ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>{product.approvalStatus || product.status}</span></td><td className="px-4 py-3"><div className="flex justify-end gap-1">{product.approvalStatus === "pending" && <button onClick={() => approveProduct(product)} className="h-8 rounded-lg bg-emerald-50 px-2 text-xs font-bold text-emerald-700">Approve</button>} {product.approvalStatus === "pending" && <button onClick={() => rejectProduct(product)} className="h-8 rounded-lg bg-red-50 px-2 text-xs font-bold text-red-700">Reject</button>}<button onClick={() => openEdit(product)} className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-indigo-600"><Pencil className="h-4 w-4" /></button><button onClick={() => deleteProduct(product)} className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-4 w-4" /></button></div></td></tr>)}</tbody></table></div>}
-            {pagination && pagination.pages > 1 && <div className="flex justify-end gap-2 border-t border-slate-200 p-4">{Array.from({ length: pagination.pages }, (_, i) => i + 1).map((n) => <button key={n} onClick={() => setPage(n)} className={`h-9 min-w-9 rounded-lg text-xs font-bold ${n === page ? "bg-indigo-600 text-white" : "border border-slate-200"}`}>{n}</button>)}</div>}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr><th className="px-4 py-3">Product</th><th className="px-4 py-3">Platform</th><th className="px-4 py-3">Added by</th><th className="px-4 py-3">Added on</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr>
+                  </thead>
+                  <tbody>{products.map((product) => (
+                    <tr key={product._id} className="border-t border-slate-100">
+                      <td className="px-4 py-3"><div className="flex items-center gap-3"><img src={product.bannerImage} alt="" className="h-11 w-14 rounded-lg object-cover" /><div><div className="font-bold text-slate-900">{product.title}</div><div className="text-xs text-slate-400">{product.category}</div></div></div></td>
+                      <td className="px-4 py-3 text-slate-600">{product.platform}</td>
+                      <td className="px-4 py-3"><div className="text-xs font-bold text-slate-700">{typeof product.submittedBy === "object" ? product.submittedBy.name : "Seed / Admin"}</div><div className="text-[11px] text-slate-400">{typeof product.submittedBy === "object" ? product.submittedBy.email : ""}</div></td>
+                      <td className="px-4 py-3 text-xs text-slate-500">{new Date(product.createdAt).toLocaleString()}</td>
+                      <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${product.approvalStatus === "pending" ? "bg-amber-100 text-amber-700" : product.approvalStatus === "rejected" ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>{product.approvalStatus || product.status}</span></td>
+                      <td className="px-4 py-3"><div className="flex justify-end gap-1">{product.approvalStatus === "pending" && <button onClick={() => approveProduct(product)} className="h-8 rounded-lg bg-emerald-50 px-2 text-xs font-bold text-emerald-700">Approve</button>}{product.approvalStatus === "pending" && <button onClick={() => rejectProduct(product)} className="h-8 rounded-lg bg-red-50 px-2 text-xs font-bold text-red-700">Reject</button>}<button onClick={() => openEdit(product)} className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-indigo-600"><Pencil className="h-4 w-4" /></button><button onClick={() => deleteProduct(product)} className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-4 w-4" /></button></div></td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>}
+            {pagination && <div className="border-t border-slate-200 px-4"><CompactPagination page={page} pages={pagination.pages} onPageChange={setPage} align="right" /></div>}
           </section>
         </div>
       </div>
@@ -235,14 +306,24 @@ export default function AdminPage() {
           <label className="text-sm font-bold sm:col-span-2">Description<textarea required minLength={10} maxLength={5000} rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
           <div className="text-sm font-bold sm:col-span-2">
             <label>Affiliate URL</label>
-            <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
-              <input required type="url" value={form.affiliateUrl} onChange={(e) => setForm({ ...form, affiliateUrl: e.target.value })} className="h-11 min-w-0 flex-1 rounded-lg border border-slate-200 px-3" />
-              <button type="button" disabled={aiLoading} onClick={autofillFromUrl} className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 text-white disabled:opacity-60">
-                <Sparkles className="h-4 w-4" /> {aiLoading ? "Filling..." : "Fill with Gemini"}
+            <input required type="url" value={form.affiliateUrl} onChange={(e) => setForm({ ...form, affiliateUrl: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" />
+          </div>
+          <div className="text-sm font-bold">
+            <label htmlFor="original-url">Original URL</label>
+            <div className="mt-1.5 flex gap-2">
+              <input id="original-url" type="url" value={form.originalUrl} onChange={(e) => setForm({ ...form, originalUrl: e.target.value })} className="h-11 min-w-0 flex-1 rounded-lg border border-slate-200 px-3" />
+              <button
+                type="button"
+                disabled={aiLoading}
+                onClick={() => void autofillFromUrl()}
+                title="Fill product details with AI"
+                aria-label="Fill product details with AI"
+                className="z-10 grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-lg bg-violet-600 text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Sparkles className={`h-5 w-5 ${aiLoading ? "animate-pulse" : ""}`} />
               </button>
             </div>
           </div>
-          <label className="text-sm font-bold">Original URL<input type="url" value={form.originalUrl} onChange={(e) => setForm({ ...form, originalUrl: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
           <label className="text-sm font-bold">Platform<input required value={form.platform} onChange={(e) => setForm({ ...form, platform: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
           <label className="text-sm font-bold">Category<input required value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
           <label className="text-sm font-bold">Price<input type="number" min="0" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
@@ -264,6 +345,19 @@ export default function AdminPage() {
         </div>
         <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setModal(false)} className="h-11 rounded-lg border border-slate-200 px-4 text-sm font-bold">Cancel</button><button className="h-11 rounded-lg bg-indigo-600 px-5 text-sm font-bold text-white">{editing ? "Save changes" : "Create product"}</button></div>
       </form></div>}
+      {aiError && (
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl">
+            <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-violet-100 text-violet-600"><Sparkles className="h-6 w-6" /></div>
+            <h2 className="mt-4 text-lg font-black text-slate-950">AI could not fill this product</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">{aiError}</p>
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
+              <button type="button" onClick={() => setAiError("")} className="h-11 flex-1 rounded-lg border border-slate-200 text-sm font-bold">Enter manually</button>
+              <button type="button" disabled={aiLoading} onClick={autofillFromUrl} className="h-11 flex-1 rounded-lg bg-violet-600 text-sm font-bold text-white disabled:opacity-60">Try again</button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

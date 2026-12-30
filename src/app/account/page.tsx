@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, Heart, LogOut, Package } from "lucide-react";
 import Header from "@/components/Header";
-import { api } from "@/lib/api";
+import { api, clearCurrentUserCache, getCurrentUser } from "@/lib/api";
 
 type UserInfo = { id: string; name: string; email: string; role: string; pincode?: string; majorPlatforms?: string[] };
 
@@ -20,18 +20,10 @@ export default function AccountPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem("admin_token");
-    if (saved) { setToken(saved); loadMe(saved); }
+    getCurrentUser<UserInfo>()
+      .then((me) => { setToken("cookie"); setUser(me); setName(me.name || ""); setPincode(me.pincode || ""); })
+      .catch(() => { setToken(""); setUser(null); });
   }, []);
-
-  async function loadMe(savedToken?: string) {
-    try {
-      const me = await api<UserInfo>("/auth/me");
-      setUser(me); setName(me.name || ""); setPincode(me.pincode || "");
-    } catch {
-      localStorage.removeItem("admin_token"); setToken(""); setUser(null);
-    }
-  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -41,7 +33,6 @@ export default function AccountPage() {
         method: "POST",
         body: JSON.stringify(mode === "signup" ? { name, email, password, pincode } : { email, password }),
       });
-      localStorage.setItem("admin_token", data.token);
       setToken(data.token); setUser(data.user); setName(data.user.name);
     } catch (err) { setNotice(err instanceof Error ? err.message : "Unable to continue"); }
     finally { setLoading(false); }
@@ -55,15 +46,16 @@ export default function AccountPage() {
     } catch (err) { setNotice(err instanceof Error ? err.message : "Profile update failed"); }
   }
 
-  function logout() {
-    localStorage.removeItem("admin_token");
+  async function logout() {
+    await api("/auth/logout", { method: "POST" }).catch(() => undefined);
+    clearCurrentUserCache();
     setToken(""); setUser(null);
   }
 
   if (token && user) {
     const partner = ["super_admin", "admin", "approver", "contributor"].includes(user.role);
     return (
-      <main className="min-h-screen bg-slate-50">
+      <main className="min-h-screen bg-[radial-gradient(circle_at_10%_10%,rgba(236,72,153,.10),transparent_22rem),radial-gradient(circle_at_90%_20%,rgba(124,58,237,.11),transparent_24rem),#fbfaff]">
         <Header />
         <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
           <h1 className="text-2xl font-black">My Account</h1>
@@ -85,12 +77,12 @@ export default function AccountPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_10%_10%,rgba(236,72,153,.10),transparent_22rem),radial-gradient(circle_at_90%_20%,rgba(124,58,237,.11),transparent_24rem),#fbfaff]">
       <Header />
       <div className="mx-auto grid min-h-[calc(100vh-64px)] max-w-5xl place-items-center px-4 py-8">
-        <form onSubmit={submit} className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+        <form onSubmit={submit} className="w-full max-w-md rounded-3xl border border-violet-100 bg-white/90 p-6 shadow-[0_24px_60px_rgba(124,58,237,.14)] backdrop-blur-xl">
           <h1 className="text-2xl font-black">{mode === "login" ? "Welcome back" : "Create your account"}</h1>
-          <p className="mt-1 text-sm text-slate-500">{mode === "login" ? "Login to save and manage your wishlist." : "Join Refral Box and save your favorite deals."}</p>
+          <p className="mt-1 text-sm text-slate-500">{mode === "login" ? "Login to save and manage your wishlist." :           "Join AOSctrl and save your favorite deals."}</p>
           {notice && <div className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{notice}</div>}
           {mode === "signup" && <label className="mt-5 block text-sm font-bold">Name<input required value={name} onChange={(e) => setName(e.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>}
           <label className="mt-5 block text-sm font-bold">Email<input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>

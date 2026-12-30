@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Refral Box — Curated deals",
-  description: "Discover top products and exclusive referral deals.",
+  title: "AOSctrl — Affiliations of Services Controller",
+  description: "Discover curated deals and referral links with AOSctrl.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

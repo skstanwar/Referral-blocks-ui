@@ -1,7 +1,43 @@
 @import "tailwindcss";
 
-:root { --background: #f7f8fa; --foreground: #111827; }
+:root {
+  --background: #fbfaff;
+  --foreground: #17151f;
+  --brand-pink: #ec4899;
+  --brand-violet: #7c3aed;
+  --brand-cyan: #06b6d4;
+}
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; background: var(--background); color: var(--foreground); font-family: Arial, Helvetica, sans-serif; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(circle at 8% 5%, rgba(236, 72, 153, 0.055), transparent 22rem),
+    radial-gradient(circle at 92% 12%, rgba(124, 58, 237, 0.065), transparent 26rem),
+    linear-gradient(180deg, #fff 0%, var(--background) 100%);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
 button, input, textarea, select { font: inherit; }
+::selection { background: #fbcfe8; color: #831843; }
+
+@keyframes soft-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -5px, 0); }
+}
+
+.ambient-float {
+  animation: soft-float 5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .ambient-float,
+  .animate-pulse,
+  .transition,
+  .duration-300,
+  .duration-500 {
+    animation: none !important;
+    transition: none !important;
+  }
+}
