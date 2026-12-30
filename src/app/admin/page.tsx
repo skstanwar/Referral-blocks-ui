@@ -38,6 +38,10 @@ export default function AdminPage() {
   const [preview, setPreview] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkStatus, setBulkStatus] = useState("");
+  const [bulkFeatured, setBulkFeatured] = useState("");
+  const [bulkApproval, setBulkApproval] = useState("");
 
   useEffect(() => {
     getCurrentUser<{ id: string }>()
@@ -193,6 +197,38 @@ export default function AdminPage() {
     } catch (err) { setNotice(err instanceof Error ? err.message : "Delete failed"); }
   }
 
+  async function runBulkUpdate() {
+    if (!selectedIds.length) return;
+    if (!bulkStatus && !bulkFeatured && !bulkApproval) {
+      setNotice("Choose at least one bulk update");
+      return;
+    }
+    try {
+      const body: Record<string, unknown> = { ids: selectedIds };
+      if (bulkStatus) body.status = bulkStatus;
+      if (bulkFeatured) body.featured = bulkFeatured === "featured";
+      if (bulkApproval) body.approvalStatus = bulkApproval;
+      await api("/products/bulk/update", { method: "PATCH", body: JSON.stringify(body) });
+      setNotice(`${selectedIds.length} products updated`);
+      setSelectedIds([]);
+      setBulkStatus("");
+      setBulkFeatured("");
+      setBulkApproval("");
+      await loadData();
+    } catch (err) { setNotice(err instanceof Error ? err.message : "Bulk update failed"); }
+  }
+
+  async function runBulkDelete() {
+    if (!selectedIds.length) return;
+    if (!window.confirm(`Delete ${selectedIds.length} selected products?`)) return;
+    try {
+      await api("/products/bulk/delete", { method: "DELETE", body: JSON.stringify({ ids: selectedIds }) });
+      setNotice(`${selectedIds.length} products deleted`);
+      setSelectedIds([]);
+      await loadData();
+    } catch (err) { setNotice(err instanceof Error ? err.message : "Bulk delete failed"); }
+  }
+
   async function approveProduct(product: Product) {
     try {
       await api(`/products/${product._id}/approve`, { method: "PATCH" });
@@ -276,14 +312,34 @@ export default function AdminPage() {
                 </div>
               </div>
             </div>
+            {selectedIds.length > 0 && (
+              <div className="flex flex-col gap-2 border-b border-indigo-100 bg-indigo-50/70 p-3 md:flex-row md:items-center">
+                <span className="text-sm font-black text-indigo-700">{selectedIds.length} selected</span>
+                <select value={bulkStatus} onChange={(e) => setBulkStatus(e.target.value)} className="h-9 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-bold">
+                  <option value="">Set status</option><option value="active">Active</option><option value="inactive">Inactive</option>
+                </select>
+                <select value={bulkFeatured} onChange={(e) => setBulkFeatured(e.target.value)} className="h-9 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-bold">
+                  <option value="">Set featured</option><option value="featured">Featured</option><option value="not-featured">Not featured</option>
+                </select>
+                <select value={bulkApproval} onChange={(e) => setBulkApproval(e.target.value)} className="h-9 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-bold">
+                  <option value="">Set approval</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option>
+                </select>
+                <button type="button" onClick={runBulkUpdate} className="h-9 rounded-lg bg-indigo-600 px-4 text-xs font-bold text-white">Apply updates</button>
+                <button type="button" onClick={runBulkDelete} className="h-9 rounded-lg border border-red-200 bg-white px-4 text-xs font-bold text-red-600">Delete selected</button>
+              </div>
+            )}
             {loading ? <div className="p-10 text-center text-sm text-slate-500">Loading...</div> : products.length === 0 ? <div className="p-12 text-center text-slate-500">No products found</div> :
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                    <tr><th className="px-4 py-3">Product</th><th className="px-4 py-3">Platform</th><th className="px-4 py-3">Added by</th><th className="px-4 py-3">Added on</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr>
+                    <tr>
+                      <th className="w-10 px-4 py-3"><input type="checkbox" aria-label="Select all products" checked={products.length > 0 && products.every((product) => selectedIds.includes(product._id))} onChange={(e) => setSelectedIds(e.target.checked ? [...new Set([...selectedIds, ...products.map((product) => product._id)])] : selectedIds.filter((id) => !products.some((product) => product._id === id)))} className="accent-indigo-600" /></th>
+                      <th className="px-4 py-3">Product</th><th className="px-4 py-3">Platform</th><th className="px-4 py-3">Added by</th><th className="px-4 py-3">Added on</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
                   </thead>
                   <tbody>{products.map((product) => (
-                    <tr key={product._id} className="border-t border-slate-100">
+                    <tr key={product._id} className={`border-t border-slate-100 ${selectedIds.includes(product._id) ? "bg-indigo-50/40" : ""}`}>
+                      <td className="px-4 py-3"><input type="checkbox" aria-label={`Select ${product.title}`} checked={selectedIds.includes(product._id)} onChange={(e) => setSelectedIds((current) => e.target.checked ? [...current, product._id] : current.filter((id) => id !== product._id))} className="accent-indigo-600" /></td>
                       <td className="px-4 py-3"><div className="flex items-center gap-3"><img src={product.bannerImage} alt="" className="h-11 w-14 rounded-lg object-cover" /><div><div className="font-bold text-slate-900">{product.title}</div><div className="text-xs text-slate-400">{product.category}</div></div></div></td>
                       <td className="px-4 py-3 text-slate-600">{product.platform}</td>
                       <td className="px-4 py-3"><div className="text-xs font-bold text-slate-700">{typeof product.submittedBy === "object" ? product.submittedBy.name : "Seed / Admin"}</div><div className="text-[11px] text-slate-400">{typeof product.submittedBy === "object" ? product.submittedBy.email : ""}</div></td>

@@ -7,17 +7,24 @@ import { getCurrentUser } from "@/lib/api";
 
 export default function Header({ onSearch }: { onSearch?: (value: string) => void }) {
   const [loggedIn, setLoggedIn] = useState(false);
+  const [displayName, setDisplayName] = useState("");
   useEffect(() => {
-    getCurrentUser<{ id: string }>()
-      .then(() => setLoggedIn(true))
+    getCurrentUser<{ id: string; name?: string }>()
+      .then((user) => {
+        setLoggedIn(true);
+        setDisplayName(user.name?.trim().split(/\s+/)[0] || "Account");
+      })
       .catch(() => setLoggedIn(false));
   }, []);
   return (
     <header className="sticky top-0 z-40 border-b border-white/70 bg-white/82 backdrop-blur-2xl shadow-[0_8px_30px_rgba(124,58,237,.045)]">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-4 px-3 sm:px-5">
-        <Link href="/" className="flex items-center gap-2 text-xl font-black tracking-tight">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-pink-500 via-fuchsia-500 to-violet-600 text-white shadow-[0_8px_18px_rgba(236,72,153,.24)]">A</span>
-          <span>AOS<span className="text-pink-600">ctrl</span></span>
+        <Link href="/" className="flex h-12 items-center">
+          <img
+            src="/aosctrl-logo.png"
+            alt="AOSctrl"
+            className="h-10 w-auto max-w-40 object-contain"
+          />
         </Link>
         {onSearch && (
           <div className="mx-auto hidden w-full max-w-xl md:block">
@@ -36,7 +43,7 @@ export default function Header({ onSearch }: { onSearch?: (value: string) => voi
           <Heart className="h-5 w-5" /><span className="text-[10px] font-bold">Wishlist</span>
         </Link>
         <Link href={loggedIn ? "/account" : "/account"} className="grid h-10 flex-col items-center justify-center rounded-md text-slate-600 hover:text-pink-600" aria-label={loggedIn ? "Account" : "Login"}>
-          <UserRound className="h-4 w-4" /><span className="hidden text-[10px] font-bold sm:block">{loggedIn ? "Account" : "Login"}</span>
+          <UserRound className="h-4 w-4" /><span className="hidden max-w-24 truncate text-[10px] font-bold sm:block">{loggedIn ? displayName : "Login"}</span>
         </Link>
       </div>
     </header>

@@ -1,8 +1,14 @@
-"use client";
-
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, HeartHandshake, Sparkles, Users } from "lucide-react";
 import Header from "@/components/Header";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "About AOSctrl",
+  description:
+    "Learn how AOSctrl helps users discover verified affiliate deals and how community partners contribute products.",
+  alternates: { canonical: "/about" },
+};
 
 const values = [
   { icon: BadgeCheck, title: "Verified deals", text: "Products are reviewed before they reach the community." },

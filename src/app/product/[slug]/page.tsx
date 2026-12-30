@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowUpRight, Share2 } from "lucide-react";
 import Link from "next/link";
 import Header from "@/components/Header";
 import type { Product } from "@/lib/types";
+import type { Metadata } from "next";
 import ProductGallery from "@/components/ProductGallery";
 import ProductCard from "@/components/ProductCard";
 
@@ -26,13 +27,75 @@ async function getRelatedProducts(slug: string): Promise<Product[]> {
   }
 }
 
+export async function generateMetadata({
+    params,
+  }: {
+    params: Promise<{ slug: string }>;
+  }): Promise<Metadata> {
+    const { slug } = await params;
+    const product = await getProduct(slug);
+    if (!product) {
+      return {
+        title: "Product not found",
+        robots: { index: false, follow: false },
+      };
+    }
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.aosctrl.com").replace(/\/+$/, "");
+    const image = product.bannerImages?.[0] || product.bannerImage;
+    return {
+      title: product.title,
+      description: `${product.description} Browse this ${product.category} deal from ${product.platform} on AOSctrl.`,
+      alternates: { canonical: `/product/${product.slug}` },
+      openGraph: {
+        type: "website",
+        locale: "en_IN",
+        url: `${siteUrl}/product/${product.slug}`,
+        siteName: "AOSctrl",
+        title: product.title,
+        description: product.description,
+        images: image ? [{ url: image, width: 1200, height: 1600, alt: product.title }] : undefined,
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: product.title,
+        description: product.description,
+        images: image ? [image] : undefined,
+      },
+    };
+  }
+
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const product = await getProduct(slug);
   const relatedProducts = await getRelatedProducts(slug);
   if (!product) return <main><Header /><div className="mx-auto max-w-xl px-4 py-24 text-center"><h1 className="text-3xl font-black">Product not found</h1><Link href="/" className="mt-5 inline-flex items-center gap-2 text-indigo-600"><ArrowLeft className="h-4 w-4" /> Back to deals</Link></div></main>;
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.aosctrl.com").replace(/\/+$/, "");
+  const productJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.title,
+    description: product.description,
+    image: product.bannerImages?.length ? product.bannerImages : [product.bannerImage],
+    category: product.category,
+    brand: { "@type": "Brand", name: product.platform },
+    url: `${siteUrl}/product/${product.slug}`,
+    ...(product.price
+      ? {
+          offers: {
+            "@type": "Offer",
+            url: product.affiliateUrl,
+            price: product.price,
+            priceCurrency: "INR",
+            availability: "https://schema.org/InStock",
+            seller: { "@type": "Organization", name: product.platform },
+          },
+        }
+      : {}),
+  };
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_10%_12%,rgba(236,72,153,.08),transparent_22rem),radial-gradient(circle_at_90%_18%,rgba(124,58,237,.09),transparent_25rem),#fbfaff]"><Header /><div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_10%_12%,rgba(236,72,153,.08),transparent_22rem),radial-gradient(circle_at_90%_18%,rgba(124,58,237,.09),transparent_25rem),#fbfaff]">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd).replace(/</g, "\\u003c") }} />
+      <Header /><div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
       <Link href="/" className="mb-6 inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-indigo-600"><ArrowLeft className="h-4 w-4" /> All deals</Link>
       <div className="grid gap-8 lg:grid-cols-[1.05fr_.95fr]">
         <ProductGallery images={product.bannerImages?.length ? product.bannerImages : [product.bannerImage]} title={product.title} />
