@@ -73,6 +73,9 @@ export const metadata: Metadata = {
   verification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
     ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
     : undefined,
+  other: process.env.NEXT_PUBLIC_MITGO_VERIFICATION
+    ? { "mitgo-verification": process.env.NEXT_PUBLIC_MITGO_VERIFICATION }
+    : undefined,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

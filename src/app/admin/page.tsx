@@ -147,7 +147,7 @@ export default function AdminPage() {
         discount: data.discount || "",
       });
       if (data.bannerImage) setPreview(data.bannerImage);
-      setNotice(data.sourceNotice ? `${data.sourceNotice} Please review all populated fields.` : "Scrabe filled the product details. Please review before saving.");
+      setNotice(data.sourceNotice ? `${data.sourceNotice} Please review all populated fields.` : "Product details were filled from ScrapingDog. Please review before saving.");
     } catch (err) {
       setAiError(err instanceof Error ? err.message : "Could not autofill this product");
     } finally {
@@ -372,8 +372,8 @@ export default function AdminPage() {
                 type="button"
                 disabled={aiLoading}
                 onClick={() => void autofillFromUrl()}
-                title="Fill product details with AI"
-                aria-label="Fill product details with AI"
+                title="Fill product details from Myntra or Amazon"
+                aria-label="Fill product details from Myntra or Amazon"
                 className="z-10 grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-lg bg-violet-600 text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Sparkles className={`h-5 w-5 ${aiLoading ? "animate-pulse" : ""}`} />
@@ -405,7 +405,7 @@ export default function AdminPage() {
         <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl">
             <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-violet-100 text-violet-600"><Sparkles className="h-6 w-6" /></div>
-            <h2 className="mt-4 text-lg font-black text-slate-950">AI could not fill this product</h2>
+            <h2 className="mt-4 text-lg font-black text-slate-950">Could not fill this product</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500">{aiError}</p>
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
               <button type="button" onClick={() => setAiError("")} className="h-11 flex-1 rounded-lg border border-slate-200 text-sm font-bold">Enter manually</button>
