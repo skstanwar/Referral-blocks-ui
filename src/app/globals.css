@@ -8,6 +8,13 @@
   --brand-cyan: #06b6d4;
 }
 * { box-sizing: border-box; }
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
 html { scroll-behavior: smooth; }
 body {
   margin: 0;
@@ -18,7 +25,52 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+html[data-theme="dark"] body {
+  background: radial-gradient(circle at 8% 5%, rgba(236,72,153,.08), transparent 22rem), radial-gradient(circle at 92% 12%, rgba(124,58,237,.09), transparent 26rem), #111116;
+  color: #e7e5ec;
+}
+html[data-theme="dark"] .theme-header {
+  background: rgba(17,17,22,.92) !important;
+  border-color: rgba(255,255,255,.09) !important;
+}
+html[data-theme="dark"] .bg-white { background-color: #17171d !important; }
+html[data-theme="dark"] .bg-slate-50 { background-color: #1d1d24 !important; }
+html[data-theme="dark"] .bg-slate-100 { background-color: #24242d !important; }
+html[data-theme="dark"] .text-slate-950,
+html[data-theme="dark"] .text-slate-900,
+html[data-theme="dark"] .text-slate-800,
+html[data-theme="dark"] .text-slate-700 { color: #f1eff5 !important; }
+html[data-theme="dark"] .text-slate-600,
+html[data-theme="dark"] .text-slate-500 { color: #bbb8c4 !important; }
+html[data-theme="dark"] .text-slate-400 { color: #94909d !important; }
+html[data-theme="dark"] .border-slate-200,
+html[data-theme="dark"] .border-slate-300 { border-color: #3a3943 !important; }
+html[data-theme="dark"] .from-pink-50,
+html[data-theme="dark"] .via-fuchsia-50,
+html[data-theme="dark"] .to-violet-50,
+html[data-theme="dark"] .from-pink-50\/50,
+html[data-theme="dark"] .to-violet-50\/60 {
+  --tw-gradient-from: #29222f !important;
+  --tw-gradient-via: #27232e !important;
+  --tw-gradient-to: #242331 !important;
+}
+html[data-theme="dark"] .text-pink-600 { color: #f472b6 !important; }
+html[data-theme="dark"] .text-violet-500 { color: #b8a6ff !important; }
+html[data-theme="dark"] .text-violet-600 { color: #c4b5fd !important; }
+html[data-theme="dark"] input,
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] select { color: #e7e5ec; background-color: #17171d; }
+html[data-theme="dark"] option { background: #17171d; color: #e7e5ec; }
 button, input, textarea, select { font: inherit; }
+.text-xs { font-size: 0.6875rem !important; line-height: 1.1rem !important; }
+.text-sm { font-size: 0.8125rem !important; line-height: 1.25rem !important; }
+.text-base { font-size: 0.9375rem !important; line-height: 1.45rem !important; }
+.text-lg { font-size: 1rem !important; line-height: 1.55rem !important; }
+.text-xl { font-size: 1.125rem !important; line-height: 1.65rem !important; }
+.text-2xl { font-size: 1.375rem !important; line-height: 1.85rem !important; }
+.text-3xl { font-size: 1.75rem !important; line-height: 2.1rem !important; }
+.text-4xl { font-size: 2.125rem !important; line-height: 2.35rem !important; }
+.text-5xl { font-size: 2.875rem !important; line-height: 3.1rem !important; }
 ::selection { background: #fbcfe8; color: #831843; }
 
 @keyframes soft-float {
