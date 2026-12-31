@@ -14,6 +14,7 @@ export default function HomePage() {
   const [search, setSearch] = useState("");
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
+  const [selectedGenders, setSelectedGenders] = useState<string[]>([]);
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [loading, setLoading] = useState(true);
@@ -35,6 +36,7 @@ export default function HomePage() {
         if (search) params.set("search", search);
         if (selectedCategories.length) params.set("category", selectedCategories.join(","));
         if (selectedPlatforms.length) params.set("platform", selectedPlatforms.join(","));
+        if (selectedGenders.length) params.set("gender", selectedGenders.join(","));
         if (minPrice) params.set("minPrice", minPrice);
         if (maxPrice) params.set("maxPrice", maxPrice);
         if (featuredOnly) params.set("featured", "true");
@@ -48,7 +50,7 @@ export default function HomePage() {
       }
     }
     load();
-  }, [page, search, selectedCategories, selectedPlatforms, minPrice, maxPrice, featuredOnly]);
+  }, [page, search, selectedCategories, selectedPlatforms, selectedGenders, minPrice, maxPrice, featuredOnly]);
 
   useEffect(() => {
     api<{ items: Product[] }>("/products?status=active&limit=100")
@@ -83,10 +85,14 @@ export default function HomePage() {
       <section className="mx-auto h-[calc(100vh-7rem)] max-w-[1600px] px-2 sm:px-4 md:h-[calc(100vh-4rem)]">
         <div className="flex h-full border-b border-violet-100/80 py-3">
           <aside className="scrollbar-none hidden h-full w-56 shrink-0 overflow-y-auto border-r border-slate-200 pr-5 lg:block">
-            <div className="mb-3 flex h-10 items-center justify-between rounded-lg border border-pink-100/70 bg-gradient-to-r from-pink-50 to-violet-50 px-3"><h2 className="text-sm font-black uppercase tracking-wide text-slate-900">Filters</h2><button onClick={() => { setSelectedCategories([]); setSelectedPlatforms([]); setMinPrice(""); setMaxPrice(""); setFeaturedOnly(false); setPage(1); }} className="rounded px-2 py-1 text-xs font-bold text-pink-600 hover:bg-pink-100/60">CLEAR ALL</button></div>
+            <div className="mb-3 flex h-10 items-center justify-between rounded-lg border border-pink-100/70 bg-gradient-to-r from-pink-50 to-violet-50 px-3"><h2 className="text-sm font-black uppercase tracking-wide text-slate-900">Filters</h2><button onClick={() => { setSelectedCategories([]); setSelectedPlatforms([]); setSelectedGenders([]); setMinPrice(""); setMaxPrice(""); setFeaturedOnly(false); setPage(1); }} className="rounded px-2 py-1 text-xs font-bold text-pink-600 hover:bg-pink-100/60">CLEAR ALL</button></div>
             <div className="border-t border-slate-200 py-4">
               <h3 className="mb-3 text-xs font-black uppercase">Category</h3>
               <div className="scrollbar-none max-h-56 space-y-2.5 overflow-y-auto pr-2">{categories.map((item) => <label key={item} className="flex cursor-pointer items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={selectedCategories.includes(item)} onChange={(event) => { setSelectedCategories((current) => event.target.checked ? [...current, item] : current.filter((value) => value !== item)); setPage(1); }} className="accent-pink-600" />{item}</label>)}</div>
+            </div>
+            <div className="border-t border-slate-200 py-4">
+              <h3 className="mb-3 text-xs font-black uppercase">Gender</h3>
+              <div className="space-y-2.5">{["Men", "Women", "Unisex"].map((item) => <label key={item} className="flex cursor-pointer items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={selectedGenders.includes(item)} onChange={(event) => { setSelectedGenders((current) => event.target.checked ? [...current, item] : current.filter((value) => value !== item)); setPage(1); }} className="accent-pink-600" />{item}</label>)}</div>
             </div>
             <div className="border-t border-slate-200 py-4">
               <h3 className="mb-3 text-xs font-black uppercase">Platform</h3>
@@ -117,7 +123,7 @@ export default function HomePage() {
             {pagination && <CompactPagination page={page} pages={pagination.pages} onPageChange={setPage} />}
           </div>
         </div>
-        {mobileFilters && <div className="fixed inset-0 z-50 lg:hidden"><button aria-label="Close filters" onClick={() => setMobileFilters(false)} className="absolute inset-0 bg-slate-950/50" /><aside className="scrollbar-none absolute bottom-0 right-0 top-0 w-[82%] max-w-xs overflow-y-auto bg-white p-4 shadow-2xl"><div className="flex items-center justify-between border-b border-slate-200 pb-3"><h2 className="font-black">Filters</h2><button onClick={() => setMobileFilters(false)}><X className="h-5 w-5" /></button></div><div className="py-4"><h3 className="mb-3 text-xs font-black uppercase">Category</h3><div className="scrollbar-none max-h-56 space-y-2 overflow-y-auto pr-2">{categories.map((item) => <label key={item} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedCategories.includes(item)} onChange={(event) => { setSelectedCategories((current) => event.target.checked ? [...current, item] : current.filter((value) => value !== item)); setPage(1); }} className="accent-pink-600" />{item}</label>)}</div></div><div className="border-t border-slate-200 py-4"><h3 className="mb-3 text-xs font-black uppercase">Platform</h3><div className="scrollbar-none max-h-56 space-y-2 overflow-y-auto pr-2">{platforms.map((item) => <label key={item} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedPlatforms.includes(item)} onChange={(event) => { setSelectedPlatforms((current) => event.target.checked ? [...current, item] : current.filter((value) => value !== item)); setPage(1); }} className="accent-pink-600" />{item}</label>)}</div></div><div className="border-t border-slate-200 py-4"><h3 className="mb-3 text-xs font-black uppercase">Price range</h3><div className="grid grid-cols-2 gap-2"><input type="number" min="0" value={minPrice} onChange={(e) => { setMinPrice(e.target.value); setPage(1); }} placeholder="Min ₹" className="h-9 rounded border border-slate-300 px-2 text-xs" /><input type="number" min="0" value={maxPrice} onChange={(e) => { setMaxPrice(e.target.value); setPage(1); }} placeholder="Max ₹" className="h-9 rounded border border-slate-300 px-2 text-xs" /></div></div><button onClick={() => setMobileFilters(false)} className="mt-4 h-11 w-full rounded-sm bg-pink-600 font-bold text-white">Show products</button></aside></div>}
+        {mobileFilters && <div className="fixed inset-0 z-50 lg:hidden"><button aria-label="Close filters" onClick={() => setMobileFilters(false)} className="absolute inset-0 bg-slate-950/50" /><aside className="scrollbar-none absolute bottom-0 right-0 top-0 w-[82%] max-w-xs overflow-y-auto bg-white p-4 shadow-2xl"><div className="flex items-center justify-between border-b border-slate-200 pb-3"><h2 className="font-black">Filters</h2><button onClick={() => setMobileFilters(false)}><X className="h-5 w-5" /></button></div><div className="py-4"><h3 className="mb-3 text-xs font-black uppercase">Category</h3><div className="scrollbar-none max-h-56 space-y-2 overflow-y-auto pr-2">{categories.map((item) => <label key={item} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedCategories.includes(item)} onChange={(event) => { setSelectedCategories((current) => event.target.checked ? [...current, item] : current.filter((value) => value !== item)); setPage(1); }} className="accent-pink-600" />{item}</label>)}</div></div><div className="border-t border-slate-200 py-4"><h3 className="mb-3 text-xs font-black uppercase">Platform</h3><div className="scrollbar-none max-h-56 space-y-2 overflow-y-auto pr-2">{platforms.map((item) => <label key={item} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedPlatforms.includes(item)} onChange={(event) => { setSelectedPlatforms((current) => event.target.checked ? [...current, item] : current.filter((value) => value !== item)); setPage(1); }} className="accent-pink-600" />{item}</label>)}</div></div><div className="border-t border-slate-200 py-4"><h3 className="mb-3 text-xs font-black uppercase">Gender</h3><div className="space-y-2">{["Men", "Women", "Unisex"].map((item) => <label key={item} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedGenders.includes(item)} onChange={(event) => { setSelectedGenders((current) => event.target.checked ? [...current, item] : current.filter((value) => value !== item)); setPage(1); }} className="accent-pink-600" />{item}</label>)}</div></div><div className="border-t border-slate-200 py-4"><h3 className="mb-3 text-xs font-black uppercase">Price range</h3><div className="grid grid-cols-2 gap-2"><input type="number" min="0" value={minPrice} onChange={(e) => { setMinPrice(e.target.value); setPage(1); }} placeholder="Min ₹" className="h-9 rounded border border-slate-300 px-2 text-xs" /><input type="number" min="0" value={maxPrice} onChange={(e) => { setMaxPrice(e.target.value); setPage(1); }} placeholder="Max ₹" className="h-9 rounded border border-slate-300 px-2 text-xs" /></div></div><button onClick={() => setMobileFilters(false)} className="mt-4 h-11 w-full rounded-sm bg-pink-600 font-bold text-white">Show products</button></aside></div>}
       </section>
     </main>
   );

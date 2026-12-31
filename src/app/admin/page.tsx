@@ -8,7 +8,7 @@ import type { Pagination, Product } from "@/lib/types";
 import CompactPagination from "@/components/CompactPagination";
 
 type Analytics = { total: number; active: number; featured: number; platforms: { name: string; count: number }[] };
-const emptyForm = { title: "", description: "", affiliateUrl: "", originalUrl: "", bannerImage: "", bannerImages: "", platform: "", category: "", price: "", originalPrice: "", discount: "", status: "active", featured: false };
+const emptyForm = { title: "", description: "", affiliateUrl: "", originalUrl: "", bannerImage: "", bannerImages: "", platform: "", category: "", gender: "Unisex", price: "", originalPrice: "", discount: "", status: "active", featured: false };
 
 export default function AdminPage() {
   const [token, setToken] = useState("");
@@ -42,6 +42,7 @@ export default function AdminPage() {
   const [bulkStatus, setBulkStatus] = useState("");
   const [bulkFeatured, setBulkFeatured] = useState("");
   const [bulkApproval, setBulkApproval] = useState("");
+  const [bulkGender, setBulkGender] = useState("");
   const [platformOptions, setPlatformOptions] = useState<string[]>([]);
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
   const [role, setRole] = useState("");
@@ -196,7 +197,7 @@ export default function AdminPage() {
   function openEdit(product: Product) {
     setEditing(product);
     const images = product.bannerImages?.length ? product.bannerImages : [product.bannerImage].filter(Boolean);
-    setForm({ title: product.title, description: product.description, affiliateUrl: product.affiliateUrl, originalUrl: product.originalUrl || "", bannerImage: images[0] || "", bannerImages: images.slice(1).join("\n"), platform: product.platform, category: product.category, price: product.price?.toString() || "", originalPrice: product.originalPrice?.toString() || "", discount: product.discount || "", status: product.status, featured: product.featured });
+    setForm({ title: product.title, description: product.description, affiliateUrl: product.affiliateUrl, originalUrl: product.originalUrl || "", bannerImage: images[0] || "", bannerImages: images.slice(1).join("\n"), platform: product.platform, category: product.category, gender: product.gender || "Unisex", price: product.price?.toString() || "", originalPrice: product.originalPrice?.toString() || "", discount: product.discount || "", status: product.status, featured: product.featured });
     setFiles([]); setPreview(product.bannerImage); setModal(true);
   }
 
@@ -237,7 +238,7 @@ export default function AdminPage() {
 
   async function runBulkUpdate() {
     if (!selectedIds.length) return;
-    if (!bulkStatus && !bulkFeatured && !bulkApproval) {
+    if (!bulkStatus && !bulkFeatured && !bulkApproval && !bulkGender) {
       setNotice("Choose at least one bulk update");
       return;
     }
@@ -245,6 +246,7 @@ export default function AdminPage() {
       const body: Record<string, unknown> = { ids: selectedIds };
       if (bulkStatus) body.status = bulkStatus;
       if (bulkFeatured) body.featured = bulkFeatured === "featured";
+      if (bulkGender) body.gender = bulkGender;
       if (bulkApproval) body.approvalStatus = bulkApproval;
       await api("/products/bulk/update", { method: "PATCH", body: JSON.stringify(body) });
       setNotice(`${selectedIds.length} products updated`);
@@ -252,6 +254,7 @@ export default function AdminPage() {
       setBulkStatus("");
       setBulkFeatured("");
       setBulkApproval("");
+      setBulkGender("");
       await loadData();
     } catch (err) { setNotice(err instanceof Error ? err.message : "Bulk update failed"); }
   }
@@ -368,6 +371,9 @@ export default function AdminPage() {
                 <select value={bulkApproval} onChange={(e) => setBulkApproval(e.target.value)} className="h-9 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-bold">
                   <option value="">Set approval</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option>
                 </select>
+                <select value={bulkGender} onChange={(e) => setBulkGender(e.target.value)} className="h-9 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-bold">
+                  <option value="">Set gender</option><option value="Men">Men</option><option value="Women">Women</option><option value="Unisex">Unisex</option>
+                </select>
                 <button type="button" onClick={runBulkUpdate} className="h-9 rounded-lg bg-indigo-600 px-4 text-xs font-bold text-white">Apply updates</button>
                 <button type="button" onClick={runBulkDelete} className="h-9 rounded-lg border border-red-200 bg-white px-4 text-xs font-bold text-red-600">Delete selected</button>
               </div>
@@ -426,6 +432,7 @@ export default function AdminPage() {
           </div>
           <label className="text-sm font-bold">Platform<select required value={form.platform} onChange={(e) => setForm({ ...form, platform: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3"><option value="">Select platform</option>{form.platform && !platformOptions.includes(form.platform) && <option value={form.platform}>{form.platform} (current)</option>}{platformOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
           <label className="text-sm font-bold">Category<select required value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3"><option value="">Select category</option>{form.category && !categoryOptions.includes(form.category) && <option value={form.category}>{form.category} (current)</option>}{categoryOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+          <label className="text-sm font-bold">Gender<select required value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3"><option value="Men">Men</option><option value="Women">Women</option><option value="Unisex">Unisex</option></select></label>
           <label className="text-sm font-bold">Price<input type="number" min="0" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
           <label className="text-sm font-bold">MRP<input type="number" min="0" value={form.originalPrice} onChange={(e) => setForm({ ...form, originalPrice: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
           <label className="text-sm font-bold">Discount<input value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>

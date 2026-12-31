@@ -36,6 +36,9 @@ html[data-theme="dark"] .theme-header {
 html[data-theme="dark"] .bg-white { background-color: #17171d !important; }
 html[data-theme="dark"] .bg-slate-50 { background-color: #1d1d24 !important; }
 html[data-theme="dark"] .bg-slate-100 { background-color: #24242d !important; }
+html[data-theme="dark"] .account-page { background: #111116 !important; }
+html[data-theme="dark"] .bg-pink-50 { background-color: #2a202d !important; }
+html[data-theme="dark"] .bg-pink-100 { background-color: #3a2635 !important; }
 html[data-theme="dark"] .text-slate-950,
 html[data-theme="dark"] .text-slate-900,
 html[data-theme="dark"] .text-slate-800,
@@ -55,8 +58,11 @@ html[data-theme="dark"] .to-violet-50\/60 {
   --tw-gradient-to: #242331 !important;
 }
 html[data-theme="dark"] .text-pink-600 { color: #f472b6 !important; }
+html[data-theme="dark"] .text-pink-700 { color: #f9a8d4 !important; }
 html[data-theme="dark"] .text-violet-500 { color: #b8a6ff !important; }
 html[data-theme="dark"] .text-violet-600 { color: #c4b5fd !important; }
+html[data-theme="dark"] .text-cyan-600 { color: #67e8f9 !important; }
+html[data-theme="dark"] .text-red-600 { color: #fca5a5 !important; }
 html[data-theme="dark"] input,
 html[data-theme="dark"] textarea,
 html[data-theme="dark"] select { color: #e7e5ec; background-color: #17171d; }

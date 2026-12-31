@@ -186,7 +186,7 @@ export default function AccountPage() {
     ];
 
     return (
-      <main className="min-h-screen bg-[#f5f5f6]">
+      <main className="account-page min-h-screen bg-[#f5f5f6]">
         <Header />
         <div className="mx-auto max-w-6xl px-3 py-5 sm:px-6 sm:py-8">
           <div className="mb-5">
@@ -373,7 +373,7 @@ export default function AccountPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f5f5f6]">
+    <main className="account-page min-h-screen bg-[#f5f5f6]">
       <Header />
       <div className="mx-auto grid min-h-[calc(100vh-64px)] max-w-5xl place-items-center px-4 py-8">
         <form onSubmit={submit} className="w-full max-w-md rounded-sm border border-slate-200 bg-white p-6 shadow-[0_16px_40px_rgba(40,44,63,.12)]">

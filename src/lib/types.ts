@@ -7,6 +7,7 @@ export interface Product {
   originalUrl?: string;
   platform: string;
   category: string;
+  gender?: "Men" | "Women" | "Unisex";
   bannerImage: string;
   bannerImages?: string[];
   price?: number;
