@@ -8,6 +8,7 @@ import type { Pagination, Product } from "@/lib/types";
 import CompactPagination from "@/components/CompactPagination";
 
 type Analytics = { total: number; active: number; featured: number; platforms: { name: string; count: number }[] };
+type CustomCondition = { field: string; operator: "eq" | "neq" | "contains"; value: string };
 const emptyForm = { title: "", description: "", affiliateUrl: "", originalUrl: "", bannerImage: "", bannerImages: "", platform: "", category: "", gender: "Unisex", price: "", originalPrice: "", discount: "", status: "active", featured: false };
 
 export default function AdminPage() {
@@ -48,6 +49,9 @@ export default function AdminPage() {
   const [role, setRole] = useState("");
   const [contributorScrapingEnabled, setContributorScrapingEnabled] = useState(true);
   const [scrapingSaving, setScrapingSaving] = useState(false);
+  const [customConditions, setCustomConditions] = useState<CustomCondition[]>([]);
+  const [customLogic, setCustomLogic] = useState<"and" | "or">("and");
+  const [activeCustomFilters, setActiveCustomFilters] = useState<{ conditions: CustomCondition[]; logic: "and" | "or" } | null>(null);
 
   useEffect(() => {
     getCurrentUser<{ id: string }>()
@@ -57,7 +61,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (token) { loadData(); }
-  }, [token, page, search, categoryFilter, statusFilter, approvalFilter, featuredFilter, selectedPlatforms, addedByFilter, dateFromFilter, dateToFilter]);
+  }, [token, page, search, categoryFilter, statusFilter, approvalFilter, featuredFilter, selectedPlatforms, addedByFilter, dateFromFilter, dateToFilter, activeCustomFilters]);
 
   useEffect(() => {
     if (!token) return;
@@ -101,7 +105,7 @@ export default function AdminPage() {
         privileged ? api<Analytics>("/analytics") : Promise.resolve(undefined),
         api<{ items: Product[]; pagination: Pagination }>(
           privileged
-            ? `/products/admin/all?page=${page}&limit=10&search=${encodeURIComponent(search)}&category=${encodeURIComponent(categoryFilter)}&status=${encodeURIComponent(statusFilter)}&approvalStatus=${encodeURIComponent(approvalFilter)}&featured=${featuredFilter}&platform=${encodeURIComponent(selectedPlatforms.join(","))}&addedBy=${encodeURIComponent(addedByFilter)}&dateFrom=${encodeURIComponent(dateFromFilter)}&dateTo=${encodeURIComponent(dateToFilter)}`
+            ? `/products/admin/all?page=${page}&limit=10&search=${encodeURIComponent(search)}&category=${encodeURIComponent(categoryFilter)}&status=${encodeURIComponent(statusFilter)}&approvalStatus=${encodeURIComponent(approvalFilter)}&featured=${featuredFilter}&platform=${encodeURIComponent(selectedPlatforms.join(","))}&addedBy=${encodeURIComponent(addedByFilter)}&dateFrom=${encodeURIComponent(dateFromFilter)}&dateTo=${encodeURIComponent(dateToFilter)}${activeCustomFilters ? `&customFilters=${encodeURIComponent(JSON.stringify(activeCustomFilters))}` : ""}`
             : `/products/mine?page=${page}&limit=10`
         ),
       ]);
@@ -110,6 +114,22 @@ export default function AdminPage() {
     } catch (err) {
       if (err instanceof Error && err.message.includes("token")) logout();
     } finally { setLoading(false); }
+  }
+
+  function applyCustomFilters() {
+    const conditions = customConditions.filter((condition) => condition.value.trim());
+    if (!conditions.length) {
+      setActiveCustomFilters(null);
+      setNotice("Add at least one custom filter value");
+      return;
+    }
+
+    setActiveCustomFilters({ conditions, logic: customLogic });
+    setPage(1);
+  }
+
+  function updateCustomCondition(index: number, patch: Partial<CustomCondition>) {
+    setCustomConditions((current) => current.map((condition, conditionIndex) => conditionIndex === index ? { ...condition, ...patch } : condition));
   }
 
   async function logout() {
@@ -347,7 +367,7 @@ export default function AdminPage() {
                 <input value={addedByFilter} onChange={(e) => { setAddedByFilter(e.target.value); setPage(1); }} placeholder="Added by name or email" className="h-10 rounded-lg border border-slate-200 px-3 text-sm" />
                 <input type="date" value={dateFromFilter} onChange={(e) => { setDateFromFilter(e.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-200 px-3 text-sm" />
                 <input type="date" value={dateToFilter} onChange={(e) => { setDateToFilter(e.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-200 px-3 text-sm" />
-                <button onClick={() => { setCategoryFilter(""); setStatusFilter(""); setApprovalFilter(""); setFeaturedFilter(false); setSelectedPlatforms([]); setAddedByFilter(""); setDateFromFilter(""); setDateToFilter(""); setSearch(""); setPage(1); }} className="h-10 rounded-lg border border-slate-200 text-sm font-bold text-slate-500">Clear filters</button>
+                <button onClick={() => { setCategoryFilter(""); setStatusFilter(""); setApprovalFilter(""); setFeaturedFilter(false); setSelectedPlatforms([]); setAddedByFilter(""); setDateFromFilter(""); setDateToFilter(""); setSearch(""); setCustomConditions([]); setActiveCustomFilters(null); setPage(1); }} className="h-10 rounded-lg border border-slate-200 text-sm font-bold text-slate-500">Clear filters</button>
               </div>
               <div className="mt-3">
                 <p className="mb-2 text-xs font-bold uppercase text-slate-500">Platforms</p>
@@ -356,6 +376,26 @@ export default function AdminPage() {
                     const checked = selectedPlatforms.includes(item);
                     return <label key={item} className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-bold ${checked ? "border-indigo-600 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600"}`}><input type="checkbox" checked={checked} onChange={(e) => { setSelectedPlatforms((current) => e.target.checked ? [...current, item] : current.filter((value) => value !== item)); setPage(1); }} className="sr-only" />{item}</label>;
                   })}
+                </div>
+                <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div><h3 className="text-sm font-black text-indigo-800">Custom filter</h3><p className="text-xs text-indigo-600">Use =, !=, or contains. Contains supports `%text%` LIKE patterns.</p></div>
+                    <div className="flex items-center gap-2">
+                      <select value={customLogic} onChange={(e) => setCustomLogic(e.target.value as "and" | "or")} className="h-9 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-bold"><option value="and">AND</option><option value="or">OR</option></select>
+                      <button type="button" onClick={() => setCustomConditions((current) => [...current, { field: "title", operator: "contains", value: "" }])} className="h-9 rounded-lg border border-indigo-300 bg-white px-3 text-xs font-bold text-indigo-700">Add condition</button>
+                    </div>
+                  </div>
+                  {customConditions.map((condition, index) => (
+                    <div key={index} className="mt-3 grid gap-2 sm:grid-cols-[1fr_130px_1fr_36px]">
+                      <select value={condition.field} onChange={(e) => updateCustomCondition(index, { field: e.target.value })} className="h-9 rounded-lg border border-indigo-200 bg-white px-2 text-xs font-bold">
+                        <option value="title">Title</option><option value="description">Description</option><option value="platform">Platform</option><option value="category">Category</option><option value="gender">Gender</option><option value="status">Status</option><option value="approvalStatus">Approval status</option><option value="featured">Featured</option><option value="price">Price</option><option value="originalPrice">MRP</option><option value="discount">Discount</option>
+                      </select>
+                      <select value={condition.operator} onChange={(e) => updateCustomCondition(index, { operator: e.target.value as CustomCondition["operator"] })} className="h-9 rounded-lg border border-indigo-200 bg-white px-2 text-xs font-bold"><option value="eq">=</option><option value="neq">!=</option><option value="contains">Contains / LIKE</option></select>
+                      <input value={condition.value} onChange={(e) => updateCustomCondition(index, { value: e.target.value })} placeholder={condition.operator === "contains" ? "%sometext%" : "Value"} className="h-9 rounded-lg border border-indigo-200 px-3 text-xs" />
+                      <button type="button" onClick={() => setCustomConditions((current) => current.filter((_, conditionIndex) => conditionIndex !== index))} className="grid h-9 w-9 place-items-center rounded-lg text-red-600 hover:bg-red-50"><X className="h-4 w-4" /></button>
+                    </div>
+                  ))}
+                  {customConditions.length > 0 && <div className="mt-3 flex gap-2"><button type="button" onClick={applyCustomFilters} className="h-9 rounded-lg bg-indigo-600 px-4 text-xs font-bold text-white">Apply custom filter</button><button type="button" onClick={() => { setCustomConditions([]); setActiveCustomFilters(null); setPage(1); }} className="h-9 rounded-lg border border-indigo-200 bg-white px-4 text-xs font-bold text-indigo-700">Clear custom filter</button></div>}
                 </div>
               </div>
             </div>
