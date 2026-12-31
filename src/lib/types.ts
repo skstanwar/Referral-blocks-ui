@@ -10,6 +10,7 @@ export interface Product {
   bannerImage: string;
   bannerImages?: string[];
   price?: number;
+  originalPrice?: number;
   discount?: string;
   status: "active" | "inactive";
   featured: boolean;

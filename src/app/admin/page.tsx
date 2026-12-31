@@ -8,7 +8,7 @@ import type { Pagination, Product } from "@/lib/types";
 import CompactPagination from "@/components/CompactPagination";
 
 type Analytics = { total: number; active: number; featured: number; platforms: { name: string; count: number }[] };
-const emptyForm = { title: "", description: "", affiliateUrl: "", originalUrl: "", bannerImage: "", bannerImages: "", platform: "", category: "", price: "", discount: "", status: "active", featured: false };
+const emptyForm = { title: "", description: "", affiliateUrl: "", originalUrl: "", bannerImage: "", bannerImages: "", platform: "", category: "", price: "", originalPrice: "", discount: "", status: "active", featured: false };
 
 export default function AdminPage() {
   const [token, setToken] = useState("");
@@ -42,6 +42,11 @@ export default function AdminPage() {
   const [bulkStatus, setBulkStatus] = useState("");
   const [bulkFeatured, setBulkFeatured] = useState("");
   const [bulkApproval, setBulkApproval] = useState("");
+  const [platformOptions, setPlatformOptions] = useState<string[]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
+  const [role, setRole] = useState("");
+  const [contributorScrapingEnabled, setContributorScrapingEnabled] = useState(true);
+  const [scrapingSaving, setScrapingSaving] = useState(false);
 
   useEffect(() => {
     getCurrentUser<{ id: string }>()
@@ -63,6 +68,18 @@ export default function AdminPage() {
       .catch(() => setFilterOptions({ categories: [], platforms: [] }));
   }, [token]);
 
+  useEffect(() => {
+    api<{ platforms: string[]; categories: string[] }>("/products/features")
+      .then((data) => {
+        setPlatformOptions(data.platforms);
+        setCategoryOptions(data.categories);
+      })
+      .catch(() => {
+        setPlatformOptions([]);
+        setCategoryOptions([]);
+      });
+  }, []);
+
   async function login(event: React.FormEvent) {
     event.preventDefault();
     setLoginError("");
@@ -75,7 +92,9 @@ export default function AdminPage() {
   async function loadData() {
     setLoading(true);
     try {
-      const me = await getCurrentUser<{ role: string }>();
+      const me = await getCurrentUser<{ role: string; contributorScrapingEnabled: boolean }>();
+      setRole(me.role);
+      setContributorScrapingEnabled(me.contributorScrapingEnabled !== false);
       const privileged = ["super_admin", "admin", "approver"].includes(me.role);
       const [stats, list] = await Promise.all([
         privileged ? api<Analytics>("/analytics") : Promise.resolve(undefined),
@@ -96,6 +115,23 @@ export default function AdminPage() {
     await api("/auth/logout", { method: "POST" }).catch(() => undefined);
     clearCurrentUserCache();
     setToken("");
+  }
+
+  async function toggleContributorScraping() {
+    setScrapingSaving(true);
+    setNotice("");
+    try {
+      const result = await api<{ contributorScrapingEnabled: boolean }>("/settings/contributor-scraping", {
+        method: "PATCH",
+        body: JSON.stringify({ enabled: !contributorScrapingEnabled }),
+      });
+      setContributorScrapingEnabled(result.contributorScrapingEnabled);
+      setNotice(`Contributor scraping ${result.contributorScrapingEnabled ? "enabled" : "disabled"}`);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Could not update scraping access");
+    } finally {
+      setScrapingSaving(false);
+    }
   }
 
   function openCreate() {
@@ -125,6 +161,7 @@ export default function AdminPage() {
         bannerImage: string;
         bannerImages?: string[];
         price: number | null;
+        originalPrice: number | null;
         discount: string | null;
         sourceNotice?: string;
       }>("/products/autofill", {
@@ -144,6 +181,7 @@ export default function AdminPage() {
         bannerImage: data.bannerImage || "",
         bannerImages: (data.bannerImages?.length ? data.bannerImages : data.bannerImage ? [data.bannerImage] : []).join("\n"),
         price: data.price?.toString() || "",
+        originalPrice: data.originalPrice?.toString() || "",
         discount: data.discount || "",
       });
       if (data.bannerImage) setPreview(data.bannerImage);
@@ -158,7 +196,7 @@ export default function AdminPage() {
   function openEdit(product: Product) {
     setEditing(product);
     const images = product.bannerImages?.length ? product.bannerImages : [product.bannerImage].filter(Boolean);
-    setForm({ title: product.title, description: product.description, affiliateUrl: product.affiliateUrl, originalUrl: product.originalUrl || "", bannerImage: images[0] || "", bannerImages: images.slice(1).join("\n"), platform: product.platform, category: product.category, price: product.price?.toString() || "", discount: product.discount || "", status: product.status, featured: product.featured });
+    setForm({ title: product.title, description: product.description, affiliateUrl: product.affiliateUrl, originalUrl: product.originalUrl || "", bannerImage: images[0] || "", bannerImages: images.slice(1).join("\n"), platform: product.platform, category: product.category, price: product.price?.toString() || "", originalPrice: product.originalPrice?.toString() || "", discount: product.discount || "", status: product.status, featured: product.featured });
     setFiles([]); setPreview(product.bannerImage); setModal(true);
   }
 
@@ -174,7 +212,7 @@ export default function AdminPage() {
     try {
       const body = new FormData();
       Object.entries(form).forEach(([key, value]) => {
-        if ((key === "price" || key === "discount") && !String(value).trim()) return;
+        if ((key === "price" || key === "originalPrice" || key === "discount") && !String(value).trim()) return;
         if (key === "bannerImages") {
           const extraImages = String(value).split(/[\n,]/).map((item) => item.trim()).filter(Boolean);
           body.set("bannerImages", JSON.stringify(extraImages));
@@ -277,7 +315,13 @@ export default function AdminPage() {
         <Link href="/admin/profile" className="shrink-0 px-3 py-2 text-sm font-bold text-slate-600">Profile</Link>
       </nav>
       <div className="lg:pl-64">
-        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-8"><h1 className="font-black text-slate-950">Dashboard</h1><button onClick={logout} className="lg:hidden"><LogOut className="h-5 w-5" /></button></header>
+        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-8">
+          <h1 className="font-black text-slate-950">Dashboard</h1>
+          <div className="flex items-center gap-2">
+            {role === "super_admin" && <button type="button" onClick={toggleContributorScraping} disabled={scrapingSaving} className="h-9 rounded-lg border border-violet-200 bg-violet-50 px-3 text-xs font-bold text-violet-700 disabled:opacity-60">{scrapingSaving ? "Updating..." : contributorScrapingEnabled ? "Disable contributor scraping" : "Enable contributor scraping"}</button>}
+            <button onClick={logout} className="lg:hidden"><LogOut className="h-5 w-5" /></button>
+          </div>
+        </header>
         <div className="p-4 sm:p-8">
           {notice && <div className="mb-5 flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-700"><span>{notice}</span><button onClick={() => setNotice("")}><X className="h-4 w-4" /></button></div>}
           <section className="grid gap-4 sm:grid-cols-3">
@@ -370,9 +414,9 @@ export default function AdminPage() {
               <input id="original-url" type="url" value={form.originalUrl} onChange={(e) => setForm({ ...form, originalUrl: e.target.value })} className="h-11 min-w-0 flex-1 rounded-lg border border-slate-200 px-3" />
               <button
                 type="button"
-                disabled={aiLoading}
+                disabled={aiLoading || (role === "contributor" && !contributorScrapingEnabled)}
                 onClick={() => void autofillFromUrl()}
-                title="Fill product details from Myntra or Amazon"
+                title={role === "contributor" && !contributorScrapingEnabled ? "Product scraping is disabled by the super admin" : "Fill product details from Myntra or Amazon"}
                 aria-label="Fill product details from Myntra or Amazon"
                 className="z-10 grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-lg bg-violet-600 text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
               >
@@ -380,9 +424,10 @@ export default function AdminPage() {
               </button>
             </div>
           </div>
-          <label className="text-sm font-bold">Platform<input required value={form.platform} onChange={(e) => setForm({ ...form, platform: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
-          <label className="text-sm font-bold">Category<input required value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
+          <label className="text-sm font-bold">Platform<select required value={form.platform} onChange={(e) => setForm({ ...form, platform: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3"><option value="">Select platform</option>{form.platform && !platformOptions.includes(form.platform) && <option value={form.platform}>{form.platform} (current)</option>}{platformOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+          <label className="text-sm font-bold">Category<select required value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3"><option value="">Select category</option>{form.category && !categoryOptions.includes(form.category) && <option value={form.category}>{form.category} (current)</option>}{categoryOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
           <label className="text-sm font-bold">Price<input type="number" min="0" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
+          <label className="text-sm font-bold">MRP<input type="number" min="0" value={form.originalPrice} onChange={(e) => setForm({ ...form, originalPrice: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
           <label className="text-sm font-bold">Discount<input value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3" /></label>
           <label className="text-sm font-bold">Status<select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 px-3"><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
           <label className="flex items-center gap-2 self-end pb-3 text-sm font-bold"><input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} /> Featured product</label>

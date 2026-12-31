@@ -69,6 +69,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const product = await getProduct(slug);
   const relatedProducts = await getRelatedProducts(slug);
   if (!product) return <main><Header /><div className="mx-auto max-w-xl px-4 py-24 text-center"><h1 className="text-3xl font-black">Product not found</h1><Link href="/" className="mt-5 inline-flex items-center gap-2 text-indigo-600"><ArrowLeft className="h-4 w-4" /> Back to deals</Link></div></main>;
+  const discountPercent = product.discount?.match(/(\d+(?:\.\d+)?)\s*%/);
+  const percent = discountPercent ? Number(discountPercent[1]) : 0;
+  const derivedOriginalPrice =
+    product.originalPrice
+    ?? (product.price && percent > 0 && percent < 100
+      ? Math.round(product.price / (1 - percent / 100))
+      : undefined);
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.aosctrl.com").replace(/\/+$/, "");
   const productJsonLd = {
     "@context": "https://schema.org",
@@ -101,10 +108,25 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <ProductGallery images={product.bannerImages?.length ? product.bannerImages : [product.bannerImage]} title={product.title} />
         <div className="flex flex-col justify-center py-2">
           <div className="flex items-center gap-2"><span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">{product.platform}</span><span className="text-xs font-bold text-slate-400">{product.category}</span></div>
-          <h1 className="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl">{product.title}</h1>
-          {product.discount && <span className="mt-4 w-fit rounded-lg bg-emerald-100 px-3 py-1.5 text-sm font-bold text-emerald-700">{product.discount}</span>}
-          <p className="mt-5 text-lg leading-8 text-slate-600">{product.description}</p>
-          {product.price && <div className="mt-6 text-4xl font-black text-slate-950">₹{product.price.toLocaleString("en-IN")}</div>}
+          <h1 className="mt-4 text-2xl font-bold leading-tight tracking-tight text-slate-950 sm:text-3xl">{product.title}</h1>
+          <p
+            className="mt-5 text-sm leading-6 text-slate-600 sm:text-base sm:leading-7"
+            style={{
+              display: "-webkit-box",
+              WebkitBoxOrient: "vertical",
+              WebkitLineClamp: 4,
+              overflow: "hidden",
+            }}
+          >
+            {product.description}
+          </p>
+          {product.price && (
+            <div className="mt-6 flex flex-wrap items-baseline gap-2">
+              <span className="text-xl font-black text-slate-950 sm:text-2xl">₹{product.price.toLocaleString("en-IN")}</span>
+              {derivedOriginalPrice && derivedOriginalPrice > product.price && <span className="text-sm text-slate-400 line-through">₹{derivedOriginalPrice.toLocaleString("en-IN")}</span>}
+              {product.discount && <span className="text-sm font-bold text-orange-600">{product.discount}</span>}
+            </div>
+          )}
           <div className="mt-7 flex flex-wrap gap-3">
             <a href={product.affiliateUrl} target="_blank" rel="noopener noreferrer" className="flex h-14 items-center gap-2 rounded-xl bg-indigo-600 px-7 font-bold text-white shadow-lg shadow-indigo-200 transition hover:bg-indigo-700">Get this deal <ArrowUpRight className="h-5 w-5" /></a>
             <button className="grid h-14 w-14 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500" aria-label="Share"><Share2 className="h-5 w-5" /></button>
