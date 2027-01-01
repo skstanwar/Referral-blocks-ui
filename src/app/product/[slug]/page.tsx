@@ -78,31 +78,57 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       ? Math.round(product.price / (1 - percent / 100))
       : undefined);
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.aosctrl.com").replace(/\/+$/, "");
-  const productJsonLd = {
+  const webPageJsonLd = {
     "@context": "https://schema.org",
-    "@type": "Product",
-    name: product.title,
-    description: product.description,
-    image: product.bannerImages?.length ? product.bannerImages : [product.bannerImage],
-    category: product.category,
-    brand: { "@type": "Brand", name: product.platform },
-    url: `${siteUrl}/product/${product.slug}`,
-    ...(product.price
-      ? {
-          offers: {
-            "@type": "Offer",
-            url: product.affiliateUrl,
-            price: product.price,
-            priceCurrency: "INR",
-            availability: "https://schema.org/InStock",
-            seller: { "@type": "Organization", name: product.platform },
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": `${siteUrl}/product/${product.slug}#webpage`,
+        url: `${siteUrl}/product/${product.slug}`,
+        name: product.title,
+        description: product.description,
+        image: product.bannerImages?.length ? product.bannerImages : [product.bannerImage],
+        inLanguage: "en-IN",
+        isPartOf: { "@id": `${siteUrl}/#website` },
+        about: {
+          "@type": "Thing",
+          name: product.title,
+          description: `${product.category} product recommended from ${product.platform}.`,
+        },
+        potentialAction: {
+          "@type": "ViewAction",
+          target: product.affiliateUrl,
+          name: "View deal on merchant website",
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "AOSctrl",
+            item: siteUrl,
           },
-        }
-      : {}),
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: product.category,
+            item: `${siteUrl}/?category=${encodeURIComponent(product.category)}`,
+          },
+          {
+            "@type": "ListItem",
+            position: 3,
+            name: product.title,
+            item: `${siteUrl}/product/${product.slug}`,
+          },
+        ],
+      },
+    ],
   };
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_10%_12%,rgba(236,72,153,.08),transparent_22rem),radial-gradient(circle_at_90%_18%,rgba(124,58,237,.09),transparent_25rem),#fbfaff]">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webPageJsonLd).replace(/</g, "\\u003c") }} />
       <Header /><div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
       <Link href="/" className="mb-6 inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-indigo-600"><ArrowLeft className="h-4 w-4" /> All deals</Link>
       <div className="grid gap-8 lg:grid-cols-[1.05fr_.95fr]">

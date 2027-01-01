@@ -93,6 +93,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   const websiteJsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
+    "@id": `${siteUrl}/#website`,
     name: "AOSctrl",
     alternateName: "Affiliations of Services Controller",
     url: siteUrl,
