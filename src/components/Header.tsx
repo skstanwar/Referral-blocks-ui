@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Search, UserRound, Heart, Moon, Sun } from "lucide-react";
 import { getCurrentUser } from "@/lib/api";
 
-export default function Header({ onSearch }: { onSearch?: (value: string) => void }) {
+export default function Header({ onSearch, searchValue }: { onSearch?: (value: string) => void; searchValue?: string }) {
   const [loggedIn, setLoggedIn] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -47,6 +47,7 @@ export default function Header({ onSearch }: { onSearch?: (value: string) => voi
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 onChange={(event) => onSearch(event.target.value)}
+                value={searchValue || ""}
                 className="h-10 w-full rounded-full border border-violet-100 bg-gradient-to-r from-white via-pink-50/50 to-violet-50/60 pl-10 pr-4 text-sm outline-none transition focus:border-pink-300 focus:bg-white focus:ring-4 focus:ring-pink-100/50"
                 placeholder="Search products, brands..."
               />

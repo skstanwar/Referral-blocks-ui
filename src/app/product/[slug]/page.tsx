@@ -5,6 +5,7 @@ import type { Product } from "@/lib/types";
 import type { Metadata } from "next";
 import ProductGallery from "@/components/ProductGallery";
 import ProductCard from "@/components/ProductCard";
+import { boundedGridScale } from "@/lib/grid";
 
 async function getProduct(slug: string): Promise<Product | null> {
   try {
@@ -138,8 +139,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <div className="mb-4 flex items-end justify-between">
             <div><p className="text-xs font-black uppercase text-pink-600">You may also like</p><h2 className="mt-1 text-2xl font-black text-slate-950">Related top deals</h2></div>
           </div>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            {relatedProducts.map((item) => <ProductCard key={item._id} product={item} />)}
+          <div className="responsive-broken-grid items-start gap-x-2 gap-y-7 sm:gap-x-3">
+            {relatedProducts.map((item, index) => {
+              const offsets = ["translate-y-0", "translate-y-8", "-translate-y-3", "translate-y-4"];
+              const scale = boundedGridScale(index);
+              return <div key={item._id} style={{ transform: `scale(${scale})` }} className="bounded-grid-item transition-transform"><div className={`${offsets[index % offsets.length]} transition-transform`}><ProductCard product={item} /></div></div>;
+            })}
           </div>
         </section>
       )}
